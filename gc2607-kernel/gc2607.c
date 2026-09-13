@@ -205,6 +205,8 @@ struct gc2607 {
 	struct v4l2_ctrl *pixel_rate;
 	struct v4l2_ctrl *exposure;
 	struct v4l2_ctrl *analogue_gain;
+	struct v4l2_ctrl *digital_gain;
+	struct v4l2_ctrl *gain;
 	struct v4l2_ctrl *hflip;
 	struct v4l2_ctrl *vflip;
 	struct v4l2_ctrl *vblank;
@@ -753,6 +755,11 @@ static int gc2607_s_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 	}
 
+	case V4L2_CID_DIGITAL_GAIN:
+	case V4L2_CID_GAIN:
+		/* Fixed 1.0x no-op; see gc2607_init_controls(). */
+		break;
+
 	default:
 		ret = -EINVAL;
 		break;
@@ -892,8 +899,8 @@ static int gc2607_init_controls(struct gc2607 *gc2607)
 	struct v4l2_ctrl *ctrl;
 	int ret;
 
-	/* 8 explicit controls + orientation/rotation from fwnode properties */
-	ret = v4l2_ctrl_handler_init(hdl, 10);
+	/* 10 explicit controls + orientation/rotation from fwnode properties */
+	ret = v4l2_ctrl_handler_init(hdl, 12);
 	if (ret)
 		return ret;
 
@@ -938,6 +945,18 @@ static int gc2607_init_controls(struct gc2607 *gc2607)
 						  V4L2_CID_ANALOGUE_GAIN,
 						  GC2607_ANA_GAIN_MIN, GC2607_ANA_GAIN_MAX,
 						  GC2607_ANA_GAIN_STEP, GC2607_ANA_GAIN_DEFAULT);
+
+	/* Digital gain: the sensor has no usable standalone digital gain, but
+	 * the IPU6 HAL writes V4L2_CID_DIGITAL_GAIN unconditionally every frame
+	 * (SensorHwCtrl::setDigitalGains) and V4L2_CID_GAIN on the
+	 * sensor-digital-gain path. Register both fixed at 1.0x (1/256 units)
+	 * as no-ops so those per-frame 3A writes don't fail with -EINVAL.
+	 */
+	gc2607->digital_gain = v4l2_ctrl_new_std(hdl, &gc2607_ctrl_ops,
+						 V4L2_CID_DIGITAL_GAIN,
+						 256, 256, 1, 256);
+	gc2607->gain = v4l2_ctrl_new_std(hdl, &gc2607_ctrl_ops,
+					 V4L2_CID_GAIN, 256, 256, 1, 256);
 
 	/* Flip controls: datasheet §6.1, register 0x0101 bits [1:0].
 	 * Changing flip shifts the Bayer first-pixel; get_fmt reflects this.
