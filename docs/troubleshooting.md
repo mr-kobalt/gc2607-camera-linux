@@ -6,6 +6,30 @@ This repo stops at kernel/HAL/GStreamer validation. The expected processed-frame
 gc2607 kernel driver -> Intel IPU6 ISYS -> Intel HAL/PSYS -> icamerasrc -> GStreamer sink
 ```
 
+> On NixOS use the flake module; see [`nixos.md`](nixos.md). The DKMS/`/usr`
+> steps in this file are the Arch/manual path.
+
+## Image Is Pure White
+
+Check the **physical camera shutter / kill switch** first. With the hardware
+toggle closed the sensor streams a constant saturated frame (every pixel
+`0x3FF`); the ISP renders it pure white in every app while the driver, bridge
+and HAL are completely healthy and the kernel log is clean. Open the shutter
+and reload the page/app before debugging software.
+
+## Some Apps Get No Video (OBS / GNOME Snapshot)
+
+`v4l2-relayd` exposes the camera as a `v4l2loopback` node in a single pixel
+format, and PipeWire does not convert between camera formats:
+
+- **OBS 32** crashes in its PipeWire camera on **NV12** (`copy_frame_data`
+  segfault). Use **YUY2**.
+- The **GNOME camera portal** (Snapshot/Cheese) negotiates **NV12** and fails on
+  YUY2 with `negotiating -> error no more input formats`.
+
+There is no single format that satisfies both here; YUY2 is the safer default
+for OBS/browsers/Telegram. See [`nixos.md`](nixos.md) for the `format` option.
+
 ## GC2607 Driver Is Missing
 
 Check DKMS and module loading:

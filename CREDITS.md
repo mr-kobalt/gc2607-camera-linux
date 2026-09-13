@@ -18,6 +18,17 @@ This repo adds the IPU6 HAL/AIQ bring-up pieces:
 - driver timing/control fixes needed by the HAL
 - DKMS and validation scripts for the kernel/HAL path
 
+This fork (`mr-kobalt/gc2607-camera-linux`) adds the NixOS integration:
+
+- `flake.nix` + `nix/`: a `hardware.ipu6.gc2607` NixOS module that builds the
+  sensor module, a version-matched `ipu-bridge`, the patched HAL and
+  `icamerasrc` into the system closure, plus an on-demand `v4l2-relayd` setup
+- `devenv.nix` / `devenv.yaml`: a development shell and bring-up helpers
+- NixOS documentation and hardware caveats in `docs/nixos.md`
+
+Licensing: this repository has no top-level license (inherited from upstream).
+Per-component licenses are listed in the README's "Licensing" section.
+
 Intel IPU6 source references:
 
 ```text

@@ -4,6 +4,12 @@ A bird's-eye map of this project for someone who just stumbled onto the repo and
 wants to understand how the pieces connect — from the physical camera sensor up to
 a GStreamer app showing video.
 
+> The **DKMS** and `/etc` "kernel state" described below are the Arch/manual
+> path. On NixOS the `hardware.ipu6.gc2607` flake module reproduces the same
+> stack declaratively — out-of-tree modules and the patched bridge go into the
+> system closure via `boot.extraModulePackages` — see [`nixos.md`](nixos.md).
+> The frame data path is identical.
+
 There are four "worlds" in this repo, all tied together by `scripts/`:
 
 - **Patches** — surgical edits to upstream code we don't own (the `third_party/`

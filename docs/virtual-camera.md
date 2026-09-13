@@ -60,9 +60,15 @@ under `exclusive_caps=1`. The instant an app opens `GC2607 Virtual Camera`, rela
 back down. There is no idle-timeout knob any more — start/stop is driven directly by the kernel
 open/close events.
 
-## HAL prefix and the two service models
+## HAL prefix and the service models
 
-Two ways to run relayd, depending on where the IPU6 HAL is installed:
+Three ways to run relayd, depending on where the IPU6 HAL is installed:
+
+- **NixOS (this repo's flake module):** the `hardware.ipu6.gc2607` module builds
+  the HAL and `icamerasrc` into the Nix store and runs the **system** service
+  `v4l2-relayd-ipu6.service` (from the nixpkgs `v4l2-relayd` module) with an
+  overridden output pipeline. No `$HOME` prefix or environment glue is needed.
+  See [`nixos.md`](nixos.md).
 
 - **Development (this repo's default):** the HAL lives in `$HOME/opt/gc2607-ipu6`, so relayd runs as
   a `systemd --user` service. `scripts/run-virtual-camera-feeder.sh` points GStreamer at that prefix

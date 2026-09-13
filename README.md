@@ -1,5 +1,11 @@
 # GC2607 Linux Camera Bring-Up
 
+> **Fork:** this is a fork of
+> [AlexDaichendt/gc2607-camera-linux](https://github.com/AlexDaichendt/gc2607-camera-linux)
+> that adds a NixOS flake module (`hardware.ipu6.gc2607`) and a `devenv`
+> development shell. The upstream kernel/HAL bring-up, patches and AUR packages
+> are unchanged; see [`docs/nixos.md`](docs/nixos.md) for the NixOS path.
+
 This repo documents the Linux bring-up path for the GalaxyCore GC2607 camera on Intel IPU6
 systems. It contains the kernel-driver patch, Intel IPU6 HAL patch, GC2607 HAL assets, and
 scripts needed to build the driver stack and verify processed camera output with GStreamer.
@@ -93,6 +99,26 @@ repo packages the later driver/HAL changes and GC2607 HAL assets needed for proc
 
 See `CREDITS.md` for more detail.
 
+## Licensing
+
+This repository has **no top-level license** (it inherits that state from the
+upstream project), so treat it as all-rights-reserved unless a file says
+otherwise. The individual components carry their own licenses:
+
+```text
+gc2607-kernel/            GPL-2.0-only (SPDX headers in the source)
+ipu-bridge-gc2607/        GPL-2.0-only
+patches/ipu6-drivers/     GPL-2.0-only (Linux kernel driver)
+Intel ipu6-camera-hal     Apache-2.0
+Intel ipu6-drivers        GPL-2.0-only
+Intel icamerasrc          LGPL-2.1-or-later
+Intel ipu6-camera-bins    Intel ISSL (proprietary, no source)
+```
+
+The Nix flake / `devenv` additions in this fork are offered under the same
+(absent) terms as the rest of the tree; they do not relicense any upstream or
+Intel component.
+
 ## Hardware Scope
 
 Validated hardware:
@@ -109,11 +135,55 @@ The tested system exposes the sensor as `i2c-GCTI2607:00`.
 
 ## Install
 
-There are two ways to install the stack. The **AUR packages are the recommended
-path on Arch/CachyOS** — they rebuild the kernel modules automatically on every
-kernel upgrade (an out-of-tree module installed by hand is silently lost on the
-next kernel bump). The manual from-source path further down is for development
-or non-Arch systems.
+There are three ways to install the stack. On NixOS use the **flake module**
+below. The **AUR packages are the recommended path on Arch/CachyOS** — they
+rebuild the kernel modules automatically on every kernel upgrade (an out-of-tree
+module installed by hand is silently lost on the next kernel bump). The manual
+from-source path further down is for development or other non-Arch systems.
+
+### NixOS (flake module + devenv)
+
+The repo is a flake exposing a `hardware.ipu6.gc2607.enable` NixOS option. It
+builds the GC2607 sensor module against `boot.kernelPackages`, builds
+`ipu-bridge` from the *running kernel's own source* plus the `GCTI2607` entry
+and `VGHH-XX` quirk (installed to `updates/dkms` to shadow the in-tree module),
+and rebuilds `icamerasrc` against a GC2607-patched IPU6 HAL. Everything is part
+of the system closure, so it rebuilds on kernel upgrades.
+
+Add the flake as an input and import the module:
+
+```nix
+# flake.nix
+inputs.gc2607-camera-linux = {
+  url = "path:/home/you/Code/personal/gc2607-camera-linux"; # or git+https://...
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+
+# nixosConfigurations.<host>.modules = [ ... ]
+inputs.gc2607-camera-linux.nixosModules.default
+```
+
+Then enable it (the generic `hardware.ipu6` support is turned on for you):
+
+```nix
+hardware.ipu6.gc2607.enable = true;
+```
+
+Tunables live under `hardware.ipu6.gc2607`: `deviceName` (`gc2607-uf`), `flip`
+(`rotate-180`), `aeMode` (`auto`), `exposureTime`/`gain` (manual AE),
+`cardLabel`, `width`/`height`/`framerate` and `format` (`YUY2`).
+
+After the first `nixos-rebuild switch`, reboot so the patched bridge replaces
+the in-tree one.
+
+See [`docs/nixos.md`](docs/nixos.md) for the full option table, the on-demand
+relayd details, and the caveats we hit on real hardware (physical camera
+shutter → pure white image, OBS needing YUY2, GNOME Snapshot wanting NV12,
+FullHD support and the 30 fps ceiling).
+
+For development, `devenv shell` provides the clang/LLVM toolchain, `v4l-utils`,
+GStreamer and scripts: `gc2607-build-driver`, `gc2607-reload` (rebuild +
+`insmod`), `gc2607-build-hal`, `gc2607-verify`, `gc2607-capture`.
 
 ### Arch Linux / AUR packages (recommended)
 
@@ -130,7 +200,7 @@ paru -S intel-ipu6-camera-bin icamerasrc-git
 Then build the stack in dependency order:
 
 ```sh
-git clone https://github.com/AlexDaichendt/gc2607-camera-linux.git
+git clone https://github.com/mr-kobalt/gc2607-camera-linux.git
 cd gc2607-camera-linux/packaging/aur
 
 (cd gc2607-dkms              && makepkg -si)
@@ -167,21 +237,20 @@ packaged path above wraps exactly these steps.
 ```text
 assets/hal/       GC2607 AIQB and graph XML used by the HAL pipeline
 config/           boot-time module and udev configuration
-docs/             asset checksums, raw capture, and troubleshooting notes
-gc2607-kernel/    in-tree GC2607 V4L2 sensor driver source (built via DKMS)
+docs/             architecture, assets, NixOS, raw capture, troubleshooting
+devenv.nix/.yaml  devenv development shell (clang/LLVM + kernel dev + tools)
+flake.nix         Nix flake: nixosModules.default, overlays, packages
+gc2607-kernel/    in-tree GC2607 V4L2 sensor driver source
 ipu-bridge-gc2607/
-                  patched ipu-bridge module source (built via DKMS)
+                  ipu-bridge module source with the GC2607 entry (DKMS; also
+                  the Nix fallback when the kernel source is not a tree)
+nix/              NixOS module and package expressions used by the flake
 packaging/aur/    Arch Linux / AUR packages for the whole stack (recommended
                   install path; see packaging/aur/README.md)
-patches/driver/   historical diff for the GC2607 driver, now baked into
-                  gc2607-kernel/ (kept for reference only)
 patches/hal/      patches for Intel ipu6-camera-hal
-patches/ipu6-drivers/
-                  patch for the older out-of-tree IPU bridge table
-scripts/          clone, patch, install, validation, and uninstall scripts
-                  (uninstall.sh backs out the manual install)
-third_party/      upstream ipu6-camera-hal and ipu6-drivers, tracked as
-                  git submodules
+scripts/          clone, patch, install, validation, debug, and uninstall
+                  scripts (uninstall.sh backs out the manual install)
+third_party/      upstream ipu6-camera-hal and ipu6-drivers (git submodules)
 ```
 
 ## Required Sources
@@ -189,7 +258,7 @@ third_party/      upstream ipu6-camera-hal and ipu6-drivers, tracked as
 Clone this repo with its third-party source submodules:
 
 ```sh
-git clone --recurse-submodules https://github.com/AlexDaichendt/gc2607-camera-linux
+git clone --recurse-submodules https://github.com/mr-kobalt/gc2607-camera-linux
 cd gc2607-camera-linux
 ```
 
@@ -240,8 +309,8 @@ Automatic:
 ```
 
 Manual equivalent (the GC2607 driver in `gc2607-kernel/` needs no patching — its
-source already carries the timing/control fixes; only the third-party HAL and
-`ipu6-drivers` submodules are patched):
+source already carries the timing/control fixes; only the third-party HAL is
+patched here):
 
 ```sh
 cd "$HAL"
@@ -249,10 +318,14 @@ git apply "$BRINGUP/patches/hal/0001-gc2607-profile-and-psys-padding.patch"
 git apply "$BRINGUP/patches/hal/0002-add-gc2607-sensor-xml.patch"
 git apply "$BRINGUP/patches/hal/0003-relax-werror-for-newer-toolchains.patch"
 "$BRINGUP/scripts/install-hal-assets.sh" "$HAL"
-
-cd "$IPU6_DRIVERS"
-git apply "$BRINGUP/patches/ipu6-drivers/0001-cio2-bridge-add-gc2607-sensor.patch"
 ```
+
+The bridge entry is not a patch to the `ipu6-drivers` submodule in this tree:
+it ships as the standalone `ipu-bridge-gc2607/` module (DKMS) and, on NixOS, is
+applied to the running kernel's own `ipu-bridge.c`. For older kernels that build
+the bridge from `ipu6-drivers`, `scripts/apply-patches.sh` applies
+`patches/ipu6-drivers/0001-cio2-bridge-add-gc2607-sensor.patch` when present and
+otherwise skips it. See [`docs/ipu-bridge.md`](docs/ipu-bridge.md).
 
 Included HAL assets:
 

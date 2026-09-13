@@ -11,6 +11,12 @@ IPU_SENSOR_CONFIG("GCTI2607", 1, 336000000),
 `GCTI2607` is the ACPI HID exposed by the firmware, `1` is the number of link frequencies, and
 `336000000` is the 336 MHz link frequency used by the GC2607 driver patch.
 
+> On NixOS the flake module does not use the DKMS override or the in-repo copy.
+> It takes the running kernel's own `drivers/media/pci/intel/ipu-bridge.c`,
+> applies the two additions below, and installs the result to `updates/dkms`.
+> That keeps the bridge in lockstep with the kernel's IVSC/CSI handling; a
+> stale copy was a real failure mode. See [`nixos.md`](nixos.md).
+
 ## Preferred Fix: DKMS Override (ipu-bridge-gc2607)
 
 The repo ships a standalone DKMS module under `ipu-bridge-gc2607/` that builds a
@@ -62,12 +68,16 @@ For older kernels where `ipu6-drivers` builds the bridge, apply the repo patches
 "$BRINGUP/scripts/apply-patches.sh"
 ```
 
-or manually:
+or manually, if the legacy patch is present:
 
 ```sh
 cd "$IPU6_DRIVERS"
 git apply "$BRINGUP/patches/ipu6-drivers/0001-cio2-bridge-add-gc2607-sensor.patch"
 ```
+
+The patch is not shipped with the current tree (the bridge entry lives in
+`ipu-bridge-gc2607/` and, on NixOS, is applied to the kernel source), so
+`apply-patches.sh` skips it when the file is absent.
 
 This adds:
 
