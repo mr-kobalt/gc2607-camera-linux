@@ -40,7 +40,17 @@ apply_patch_once() {
 apply_patch_once "$HAL" "$BRINGUP/patches/hal/0001-gc2607-profile-and-psys-padding.patch"
 apply_patch_once "$HAL" "$BRINGUP/patches/hal/0002-add-gc2607-sensor-xml.patch"
 apply_patch_once "$HAL" "$BRINGUP/patches/hal/0003-relax-werror-for-newer-toolchains.patch"
-apply_patch_once "$IPU6_DRIVERS" "$BRINGUP/patches/ipu6-drivers/0001-cio2-bridge-add-gc2607-sensor.patch"
+
+# Legacy fallback for older kernels where ipu6-drivers builds the bridge. This
+# patch is not shipped with the current tree (the bridge entry lives in
+# ipu-bridge-gc2607/ and, on NixOS, is applied to the kernel source), so skip
+# it when absent instead of aborting the patch/asset steps.
+ipu6_bridge_patch="$BRINGUP/patches/ipu6-drivers/0001-cio2-bridge-add-gc2607-sensor.patch"
+if [[ -f "$ipu6_bridge_patch" ]]; then
+    apply_patch_once "$IPU6_DRIVERS" "$ipu6_bridge_patch"
+else
+    echo "Skipping absent legacy patch: $ipu6_bridge_patch"
+fi
 
 "$BRINGUP/scripts/install-hal-assets.sh" "$HAL"
 
