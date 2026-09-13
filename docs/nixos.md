@@ -39,13 +39,18 @@ rules that hide the raw IPU6 nodes) is turned on automatically.
 ```nix
 # flake.nix
 inputs.gc2607-camera-linux = {
-  url = "path:/home/you/Code/personal/gc2607-camera-linux"; # or git+https://...
+  url = "github:mr-kobalt/gc2607-camera-linux";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 
 # nixosConfigurations.<host>.modules = [ ... ]
 inputs.gc2607-camera-linux.nixosModules.default
 ```
+
+For local development against a checkout, use `url = "path:/abs/path/to/gc2607-camera-linux"`
+(live working tree) or `url = "git+file:///abs/path/to/gc2607-camera-linux"` (committed state
+only). With `path:` you must run `nix flake update gc2607-camera-linux` after each change,
+otherwise the lock keeps serving the old copy.
 
 ```nix
 # hardware.nix

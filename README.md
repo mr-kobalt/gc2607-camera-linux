@@ -155,13 +155,18 @@ Add the flake as an input and import the module:
 ```nix
 # flake.nix
 inputs.gc2607-camera-linux = {
-  url = "path:/home/you/Code/personal/gc2607-camera-linux"; # or git+https://...
+  url = "github:mr-kobalt/gc2607-camera-linux";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 
 # nixosConfigurations.<host>.modules = [ ... ]
 inputs.gc2607-camera-linux.nixosModules.default
 ```
+
+For local development against a checkout, use `url = "path:/abs/path/to/gc2607-camera-linux"`
+(live working tree) or `url = "git+file:///abs/path/to/gc2607-camera-linux"` (committed state
+only). With `path:` you must `nix flake update gc2607-camera-linux` after each change, otherwise
+the lock keeps serving the old copy.
 
 Then enable it (the generic `hardware.ipu6` support is turned on for you):
 
