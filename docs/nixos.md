@@ -32,7 +32,9 @@ rules that hide the raw IPU6 nodes) is turned on automatically.
 > `... ! video/x-raw,format=YUY2 ! queue ! v4l2sink` makes `v4l2sink` fail
 > buffer allocation on `v4l2loopback` the moment a consumer opens the node
 > (`buffer ... was not queued`), which tears down relayd. The module uses the
-> repo's proven `... ! videoconvert ! v4l2sink ... sync=false` instead.
+> repo's proven `... ! videoconvert ! v4l2sink ... sync=false` instead, with a
+> bounded output `appsrc` (`max-buffers=4`, `max-bytes=0`,
+> `leaky-type=downstream`) so a stalled consumer cannot grow relayd's queue.
 
 ## Usage
 
@@ -115,6 +117,33 @@ journalctl -u v4l2-relayd-ipu6.service -b --no-pager | grep -viE 'aiqb file name
 v4l2-ctl --list-devices
 v4l2-ctl -d /dev/video50 --list-formats-ext
 ```
+
+### Relayd keeps a core busy or grows after closing the camera
+Symptom: after a camera app closes, `v4l2-relayd-ipu6` stays at ~100% of one
+core and its RSS can grow to several GB; the journal repeats
+`gst_mini_object_unlock: assertion 'state >= SHARE_ONE' failed`.
+
+Cause: relayd 0.1.5 pushes every frame into an unbounded output `appsrc`. If
+`v4l2sink` stalls (for example, a consumer opens the loopback node but does not
+drain frames), the queue grows without limit; after the last consumer
+disconnects the output task can be left spinning.
+
+The module handles this in two layers: the output `appsrc` is capped at four
+buffers and drops stale frames (`leaky-type=downstream`), and the relayd package
+is patched to exit after the last consumer closes (or on an output-pipeline
+error) so systemd starts a clean instance. The virtual-camera node persists
+across the restart because `postStop` only removes `/run/v4l2-relayd-ipu6`; the
+unit's `RestartSec=1s` is the only gap. A `1G` `MemoryMax` is a backstop.
+
+Recovery without rebuilding:
+
+```sh
+sudo systemctl restart v4l2-relayd-ipu6
+```
+
+The AUR/feeder live-splash path is a separate upstream issue; the NixOS module
+uses relayd's built-in one-shot splash (`imagefreeze num-buffers=2`) and does
+not depend on it.
 
 ### Useful scripts in this repo
 `scripts/debug/debug-nixos.sh`, `debug-relayd.sh`, `debug-exposure.sh`,

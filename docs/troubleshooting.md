@@ -30,6 +30,25 @@ format, and PipeWire does not convert between camera formats:
 There is no single format that satisfies both here; YUY2 is the safer default
 for OBS/browsers/Telegram. See [`nixos.md`](nixos.md) for the `format` option.
 
+## Relayd Uses 100% CPU After Closing The Camera
+
+On NixOS, if `v4l2-relayd-ipu6` keeps one core busy and its RSS grows after a
+camera app closes, relayd's unbounded output `appsrc` has been stalled by
+`v4l2sink` and the output task was left spinning. The journal may repeat:
+
+```text
+gst_mini_object_unlock: assertion 'state >= SHARE_ONE' failed
+```
+
+The flake module caps the queue and patches relayd to restart cleanly after the
+last consumer; see
+[`nixos.md`](nixos.md#relayd-keeps-a-core-busy-or-grows-after-closing-the-camera).
+To recover the current instance:
+
+```sh
+sudo systemctl restart v4l2-relayd-ipu6
+```
+
 ## GC2607 Driver Is Missing
 
 Check DKMS and module loading:

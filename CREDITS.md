@@ -26,6 +26,11 @@ This fork (`mr-kobalt/gc2607-camera-linux`) adds the NixOS integration:
 - `devenv.nix` / `devenv.yaml`: a development shell and bring-up helpers
 - NixOS documentation and hardware caveats in `docs/nixos.md`
 
+The NixOS module also carries a small patch for Canonical's `v4l2-relayd`
+(GPL-2.0) that restarts it after the last camera consumer closes, recovering
+from a post-consumer output-`appsrc` spin; see
+`nix/pkgs/v4l2-relayd-idle-exit.patch`.
+
 Licensing: this repository has no top-level license (inherited from upstream).
 Per-component licenses are listed in the README's "Licensing" section.
 

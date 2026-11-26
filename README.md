@@ -109,6 +109,7 @@ otherwise. The individual components carry their own licenses:
 gc2607-kernel/            GPL-2.0-only (SPDX headers in the source)
 ipu-bridge-gc2607/        GPL-2.0-only
 patches/ipu6-drivers/     GPL-2.0-only (Linux kernel driver)
+v4l2-relayd               GPL-2.0-only (patched in nix/pkgs/)
 Intel ipu6-camera-hal     Apache-2.0
 Intel ipu6-drivers        GPL-2.0-only
 Intel icamerasrc          LGPL-2.1-or-later
@@ -117,7 +118,8 @@ Intel ipu6-camera-bins    Intel ISSL (proprietary, no source)
 
 The Nix flake / `devenv` additions in this fork are offered under the same
 (absent) terms as the rest of the tree; they do not relicense any upstream or
-Intel component.
+Intel component. The NixOS module carries a small GPL-2.0 patch for Canonical's
+`v4l2-relayd`; see `nix/pkgs/v4l2-relayd-idle-exit.patch`.
 
 ## Hardware Scope
 
