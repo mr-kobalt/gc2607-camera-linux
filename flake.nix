@@ -38,6 +38,9 @@
         ipu-bridge-gc2607 = pkgs.callPackage ./nix/pkgs/ipu-bridge.nix {
           kernel = pkgs.linuxPackages.kernel;
         };
+        v4l2-relayd-gc2607 = pkgs.callPackage ./nix/pkgs/v4l2-relayd.nix {
+          relayd = pkgs.v4l2-relayd;
+        };
       });
     };
 }

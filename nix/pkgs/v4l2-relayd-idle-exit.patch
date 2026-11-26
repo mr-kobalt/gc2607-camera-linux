@@ -1,0 +1,49 @@
+diff --git a/src/v4l2-relayd.c b/src/v4l2-relayd.c
+index 6e7d6de..cfebf31 100644
+--- a/src/v4l2-relayd.c
++++ b/src/v4l2-relayd.c
+@@ -285,7 +285,7 @@ input_pipeline_disable ()
+ {
+   if (input_pipeline != NULL)
+     gst_element_set_state (input_pipeline, GST_STATE_NULL);
+-  if (input_pipeline != NULL)
++  if (splash_pipeline != NULL)
+     gst_element_set_state (splash_pipeline, GST_STATE_PLAYING);
+ }
+ 
+@@ -314,11 +314,22 @@ v4l2sink_event_callback (gint         fd,
+ 
+         memcpy (&usage, &event.u, sizeof usage);
+         GST_DEBUG ("Current V4L2 client: %u", usage.count);
+-        if (usage.count)
++        if (usage.count) {
+           input_pipeline_enable ();
+-        else
++        } else {
++          gboolean was_active = (input_pipeline != NULL);
++
+           input_pipeline_disable ();
+ 
++          /* relayd can leave the output appsrc task spinning after the last
++           * consumer closes, retaining the whole output queue. Exit here so
++           * systemd starts a clean instance. Do not do this for the initial
++           * SEND_INITIAL event (count == 0): input_pipeline is still NULL then.
++           */
++          if (was_active)
++            _exit (0);
++        }
++
+         break;
+       }
+       default:
+@@ -398,7 +409,9 @@ output_pipeline_bus_call (GstBus     *bus,
+       GST_ERROR ("%s", error->message);
+       g_error_free (error);
+ 
+-      g_main_loop_quit (loop);
++      /* The output pipeline has failed; its teardown can hang while the
++       * appsrc task is wedged. Exit hard and let systemd restart cleanly. */
++      _exit (1);
+       break;
+     }
+     default:

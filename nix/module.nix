@@ -18,6 +18,13 @@ let
     inherit (config.boot.kernelPackages) kernel;
   };
 
+  # relayd 0.1.5 can leave its output appsrc task spinning after the last
+  # consumer closes and retain the whole unbounded queue; this package exits
+  # on the zero-usage event so systemd can start a clean instance.
+  v4l2-relayd = pkgs.callPackage ./pkgs/v4l2-relayd.nix {
+    relayd = pkgs.v4l2-relayd;
+  };
+
   aeProps =
     lib.optionalString (cfg.aeMode == "manual")
       " exposure-time=${toString cfg.exposureTime} gain=${toString cfg.gain}";
@@ -147,7 +154,7 @@ in
       # node, which tears down relayd. Use the repo's proven pipeline instead:
       # no queue/capsfilter, and sync=false.
       script = lib.mkForce ''
-        exec ${pkgs.v4l2-relayd}/bin/v4l2-relayd \
+        exec ${v4l2-relayd}/bin/v4l2-relayd \
           -i "${inputPipeline}" \
           -o "appsrc name=appsrc caps=${outputCaps} ! videoconvert ! v4l2sink name=v4l2sink device=$(cat $V4L2_DEVICE_FILE) sync=false"
       '';
