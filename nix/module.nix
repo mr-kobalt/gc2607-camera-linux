@@ -153,10 +153,15 @@ in
       # allocation ("buffer was not queued") the moment a consumer opens the
       # node, which tears down relayd. Use the repo's proven pipeline instead:
       # no queue/capsfilter, and sync=false.
+      #
+      # Bound the output appsrc: with block=FALSE its queue is otherwise
+      # unbounded when v4l2sink stalls (e.g. v4l2loopback has no capture
+      # reader recycling buffers). These are appsrc properties, not a queue
+      # element, so they do not reintroduce the allocation failure above.
       script = lib.mkForce ''
         exec ${v4l2-relayd}/bin/v4l2-relayd \
           -i "${inputPipeline}" \
-          -o "appsrc name=appsrc caps=${outputCaps} ! videoconvert ! v4l2sink name=v4l2sink device=$(cat $V4L2_DEVICE_FILE) sync=false"
+          -o "appsrc name=appsrc caps=${outputCaps} max-buffers=4 max-bytes=0 leaky-type=downstream ! videoconvert ! v4l2sink name=v4l2sink device=$(cat $V4L2_DEVICE_FILE) sync=false"
       '';
 
       # nixpkgs' hardware.ipu6 hardcodes the "Intel MIPI Camera" label in its
@@ -168,6 +173,18 @@ in
           add --name "${cfg.cardLabel}" --exclusive-caps=1 ${toString config.hardware.ipu6.videoDeviceNumber} || [ $? -eq 17 ]
         echo /dev/video${toString config.hardware.ipu6.videoDeviceNumber} > "$V4L2_DEVICE_FILE"
       '';
+
+      serviceConfig = {
+        # The patched relayd exits after the last consumer closes; the
+        # existing Restart=always/RestartSec=1s starts a clean instance.
+        # postStop only removes the runtime directory, so the v4l2loopback
+        # node itself is not recreated.
+        TimeoutStopSec = "5s";
+
+        # Backstop for any future unbounded allocation. Normal streaming
+        # stays far below this.
+        MemoryMax = "1G";
+      };
     };
   };
 }
